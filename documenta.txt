@@ -1,0 +1,116 @@
+
+# Documentación: Lógica de la Sección de Grupos
+
+## 1. Resumen General
+
+La sección de "Gestión de Grupos" permite a los usuarios organizar a los alumnos de una materia específica en grupos de trabajo. La interfaz está diseñada para ser visual e interactiva, utilizando un sistema de "tarjetas" para cada grupo y mostrando a los miembros del grupo seleccionado.
+
+La funcionalidad se divide en tres componentes principales:
+1.  **La Base de Datos (`database.py`)**: Define la estructura de almacenamiento y proporciona los métodos para acceder y manipular los datos de los grupos.
+2.  **La Vista Principal (`grupos_view.py`)**: Construye la interfaz de usuario (UI) que el usuario ve y con la que interactúa. Orquesta la lógica de la aplicación.
+3.  **El Widget de Tarjeta de Grupo (`group_card_widget.py`)**: Un componente de UI reutilizable que representa visualmente a un solo grupo.
+
+---
+
+## 2. Estructura de la Base de Datos (`database.py`)
+
+La persistencia de los datos se maneja a través de una base de datos SQLite. Las tablas clave para esta funcionalidad son:
+
+-   **`GRUPO`**: Almacena la información de cada grupo.
+    -   `id_grupo` (INTEGER, PRIMARY KEY): Identificador único para cada grupo.
+    -   `nombre` (TEXT): El nombre del grupo (ej. "Grupo 1", "Los Investigadores").
+    -   `id_materia` (INTEGER): Una clave foránea que vincula el grupo a una materia específica, asegurando que los grupos son específicos de cada clase.
+
+-   **`GRUPO_ALUMNO`**: Tabla de unión que gestiona la relación de muchos a muchos entre grupos y alumnos.
+    -   `id_grupo` (INTEGER): El ID del grupo.
+    -   `id_alumno` (INTEGER): El ID del alumno.
+    -   Una clave primaria compuesta por `(id_grupo, id_alumno)` asegura que un alumno solo puede pertenecer a un grupo una vez.
+
+-   **Otras tablas relevantes**:
+    -   `ALUMNO`: Contiene la información de los estudiantes.
+    -   `MATERIA`: Contiene la información de las materias o clases.
+
+---
+
+## 3. Lógica de la Interfaz de Usuario
+
+### 3.1. Vista Principal (`GruposView`)
+
+Este es el widget principal que organiza la pantalla. Utiliza un `QSplitter` para dividir la vista en dos paneles:
+
+#### Panel Izquierdo (Gestión de Grupos)
+-   **Visualización**: Muestra todos los grupos de la materia actual en una cuadrícula (`QGridLayout`). Cada grupo es una instancia de `GroupCardWidget`. Todo está dentro de un `QScrollArea` para permitir el desplazamiento si hay muchos grupos.
+-   **Acciones**:
+    -   **`Crear Grupo` (Botón)**: Inicia el flujo para crear un nuevo grupo.
+    -   **`Eliminar Grupo` (Botón)**: Elimina el grupo que está actualmente seleccionado.
+
+#### Panel Derecho (Gestión de Miembros)
+-   **Visualización**: Muestra una tabla (`QTableWidget`) con los nombres de los alumnos que son miembros del grupo seleccionado en el panel izquierdo.
+-   **Acciones**:
+    -   **`Añadir Alumno` (Botón)**: Permite agregar un alumno de la clase al grupo seleccionado.
+    -   **`Quitar Alumno` (Botón)**: Elimina al alumno seleccionado en la tabla del grupo actual.
+
+### 3.2. Tarjeta de Grupo (`GroupCardWidget`)
+
+-   Es un widget personalizado que muestra el nombre del grupo.
+-   Está diseñado para ser "clicable". Cuando un usuario hace clic en él, emite una señal `clicked` con su `group_id`.
+-   Tiene un estado visual de "seleccionado". La `GruposView` se encarga de activar este estado en la tarjeta correcta para que el usuario siempre sepa qué grupo está activo. Esto se logra con la propiedad `selected` y se estiliza usando QSS.
+
+---
+
+## 4. Flujo de Lógica Detallado
+
+### 4.1. Carga de la Vista
+1.  El usuario navega a la sección de grupos para una materia específica.
+2.  Se llama al método `load_view(class_id)` en `GruposView`.
+3.  Este método almacena el `class_id` y llama a `load_groups()`.
+4.  **`load_groups()`**:
+    -   Limpia cualquier tarjeta de grupo que se estuviera mostrando antes.
+    -   Ejecuta una consulta a la base de datos: `SELECT id_grupo, nombre FROM GRUPO WHERE id_materia = ?`.
+    -   Para cada grupo devuelto, crea una instancia de `GroupCardWidget`.
+    -   Conecta la señal `clicked` de cada tarjeta al método `on_group_selected()`.
+    -   Añade la tarjeta a la cuadrícula del panel izquierdo.
+
+### 4.2. Selección de un Grupo
+1.  El usuario hace clic en un `GroupCardWidget`.
+2.  La tarjeta emite la señal `clicked` con su ID de grupo.
+3.  Se ejecuta el método **`on_group_selected(group_id)`**:
+    -   Primero, deselecciona la tarjeta que estaba seleccionada anteriormente (si la había).
+    -   Establece el estado visual de la nueva tarjeta a "seleccionado".
+    -   Almacena el `group_id` en la variable `self.selected_group_id`.
+    -   Llama a `load_group_members(group_id)` para poblar el panel derecho.
+4.  **`load_group_members(group_id)`**:
+    -   Limpia la tabla de miembros.
+    -   Ejecuta una consulta SQL que une `ALUMNO` y `GRUPO_ALUMNO` para obtener los nombres de los miembros del grupo seleccionado.
+    -   Añade cada miembro como una fila en la `QTableWidget` del panel derecho.
+
+### 4.3. Creación de un Grupo
+1.  El usuario hace clic en el botón "Crear Grupo".
+2.  Se verifica que no se exceda el límite de 10 grupos por clase.
+3.  Aparece un diálogo (`QInputDialog`) que pide el nombre del nuevo grupo.
+4.  Si el usuario introduce un nombre y hace clic en "OK":
+    -   Se ejecuta una consulta `INSERT INTO GRUPO (nombre, id_materia) VALUES (?, ?)`.
+    -   Se vuelve a llamar a `load_groups()` para que la nueva tarjeta de grupo aparezca en la interfaz.
+
+### 4.4. Eliminación de un Grupo
+1.  El usuario selecciona un grupo y hace clic en "Eliminar Grupo".
+2.  Un mensaje de confirmación (`QMessageBox`) pregunta si está seguro.
+3.  Si confirma:
+    -   Se ejecuta `DELETE FROM GRUPO_ALUMNO WHERE id_grupo = ?` para desasignar a todos los miembros.
+    -   Se ejecuta `DELETE FROM GRUPO WHERE id_grupo = ?` para eliminar el grupo en sí.
+    -   Se llama a `load_groups()` para actualizar la vista y se limpia la tabla de miembros.
+
+### 4.5. Añadir un Alumno a un Grupo
+1.  El usuario selecciona un grupo y hace clic en "Añadir Alumno".
+2.  El sistema ejecuta una consulta compleja para encontrar alumnos que:
+    -   Pertenecen a la materia actual (`ALUMNO_MATERIA`).
+    -   **Y no** pertenecen a **ningún** grupo de esa misma materia. Esto es clave para evitar que un alumno esté en múltiples grupos de la misma clase.
+3.  Se muestra un diálogo (`QInputDialog.getItem`) con una lista desplegable de los alumnos disponibles.
+4.  Tras seleccionar un alumno y confirmar:
+    -   Se ejecuta `INSERT INTO GRUPO_ALUMNO (id_grupo, id_alumno) VALUES (?, ?)`.
+    -   Se llama a `load_group_members()` para que la tabla de miembros se actualice instantáneamente.
+
+### 4.6. Quitar un Alumno de un Grupo
+1.  El usuario selecciona un grupo, luego selecciona un miembro en la tabla de la derecha y hace clic en "Quitar Alumno".
+2.  Tras una confirmación, se ejecuta `DELETE FROM GRUPO_ALUMNO WHERE id_grupo = ? AND id_alumno = ?`.
+3.  Se llama a `load_group_members()` para refrescar la tabla de miembros.

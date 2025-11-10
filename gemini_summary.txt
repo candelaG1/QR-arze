@@ -1,0 +1,43 @@
+Resumen de trabajo de Gemini
+--------------------------
+
+Este archivo documenta el trabajo realizado y las tareas pendientes para que Gemini pueda continuar después de un reinicio.
+
+## Tareas Completadas
+
+1.  **Botones "Editar" y "Eliminar" en la vista de Alumnos:**
+    *   Se añadió un `objectName` a los botones en `perfil-1/ui/views/alumnos_view.py`.
+    *   Se agregó un estilo específico en `styles/balanced_theme.qss` para `QPushButton#actionButton` para reducir el padding y el tamaño de la fuente, permitiendo que el texto y el icono sean visibles.
+
+2.  **Botón "Agendar" desalineado en la vista de Agenda:**
+    *   Se modificó `perfil-1/ui/views/agenda_view.py` para mover el `addStretch()` después del botón, alineándolo junto a la etiqueta de la fecha.
+
+3.  **Diálogo de confirmación "Quitar Alumno" en la vista de Grupos:**
+    *   Se cambiaron los botones de `QMessageBox.Yes | QMessageBox.No` a `QMessageBox.Ok | QMessageBox.Cancel` en `perfil-1/ui/views/grupos_view.py` para que coincidan con las expectativas del usuario.
+
+4.  **Botones "Editar" y "Eliminar" en la vista de Agenda:**
+    *   En `perfil-1/ui/views/agenda_view.py`, dentro de `EventItemWidget`, se añadió texto a los botones, se cambió el layout a `QHBoxLayout`, se les asignó el `objectName` "actionButton" y se eliminó el stretch factor que los empujaba al costado.
+
+5.  **Color de texto en diálogo de confirmación "Quitar Alumno":**
+    *   En `perfil-1/ui/views/grupos_view.py`, se refactorizó el `QMessageBox.question` a una instancia de `QMessageBox` para poder aplicarle un `stylesheet` y asegurar que el texto de los botones "OK" y "Cancel" sea negro.
+
+## Tareas Pendientes y Problemas Actuales
+
+El problema principal es que la aplicación no se puede iniciar debido a un error al cargar la librería de escaneo de códigos QR (`pyzbar`).
+
+**Error:** `FileNotFoundError: Could not find module 'libzbar-64.dll' (or one of its dependencies).`
+
+**Análisis del problema:**
+
+*   El error persiste a pesar de que los archivos `libzbar-64.dll` y `libiconv.dll` están presentes en las ubicaciones correctas.
+*   La causa más probable es la falta de una dependencia a nivel de sistema en la máquina del usuario, muy probablemente el **Microsoft Visual C++ Redistributable**. Gemini no puede instalar este tipo de software.
+
+**Próximos Pasos (a discutir con el usuario después del reinicio):**
+
+El usuario debe decidir cómo proceder. Las opciones son:
+
+1.  **Instalar la dependencia del sistema:** El usuario puede buscar e instalar "Microsoft Visual C++ Redistributable" para solucionar la raíz del problema con `pyzbar`.
+2.  **Revertir a un lector de QR alternativo:** Gemini puede revertir los cambios en `perfil-1/camera.py` para que vuelva a usar el lector de QR de OpenCV (`cv2.QRCodeDetector`). Esto permitiría que la aplicación se inicie, pero el escaneo de QR sería menos fiable.
+
+Si el usuario elige la opción 2, la tarea pendiente será:
+*   Modificar `perfil-1/camera.py` para volver a usar `cv2.QRCodeDetector` en lugar de `pyzbar`.
